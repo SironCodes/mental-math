@@ -1,0 +1,8 @@
+build/
+.gradle/
+local.properties
+*/build/
+release-keys/
+*.apk
+*.aab
+.DS_Store

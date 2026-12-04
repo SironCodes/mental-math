@@ -1,0 +1,8 @@
+<resources>
+    <!-- Light/dark parents make the WebView's prefers-color-scheme follow the system setting. -->
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+    <color name="bg">#F7F6F2</color>
+    <color name="icon_bg">#2F5BD3</color>
+</resources>

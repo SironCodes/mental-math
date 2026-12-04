@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Upload key for Play; kept out of the project tree's shared files (see release-keys/).
+def keyProps = new Properties()
+def keyFile = rootProject.file('release-keys/keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace 'com.mentalmath.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.sironzhao.mentalmath'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (keyFile.exists()) {
+                storeFile file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    // The practice page in web/ is the single source; it ships as the app's index.html.
+    sourceSets {
+        main { assets.srcDirs = ['../web'] }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

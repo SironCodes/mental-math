@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>MathEveryDay</title>
+<style>
+:root {
+  --bg: #f7f6f2; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5e58;
+  --border: #dedcd4; --accent: #2f5bd3; --accent-text: #ffffff;
+  --good: #1f7a3a; --bad: #b3261e; --code: #f0eee7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161614; --surface: #201f1d; --text: #ecebe6; --muted: #a3a199;
+    --border: #3a3935; --accent: #7d9cf2; --accent-text: #10131c;
+    --good: #6cc785; --bad: #f28b82; --code: #2a2926;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { margin: 0 0 4px; font-size: 1.8rem; }
+h2 { margin: 32px 0 12px; font-size: 1.35rem; }
+h3 { margin: 24px 0 8px; font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.lead { color: var(--muted); margin: 0 0 16px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+nav button { font: inherit; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+nav button[aria-selected="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card h4 { margin: 0 0 6px; font-size: 1rem; }
+.card p { margin: 4px 0; }
+.why { color: var(--muted); font-size: .92rem; }
+.ex { background: var(--code); border-radius: 6px; padding: 6px 10px; font-family: ui-monospace, Menlo, monospace; font-size: .88rem; margin-top: 8px; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 420px; }
+.choices button { font: inherit; min-height: 44px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.choices button:disabled { cursor: default; opacity: .6; }
+.choices button.right { border-color: var(--good); color: var(--good); font-weight: 600; opacity: 1; animation: pop .45s; }
+.choices button.wrong { border-color: var(--bad); color: var(--bad); opacity: 1; animation: shake .4s; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; margin: 12px 0; }
+.note { color: var(--muted); font-size: .92rem; }
+.timer { font-variant-numeric: tabular-nums; font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row details { flex: 1 1 260px; }
+.tips label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.tips input[type=time] { font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.actions button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text); cursor: pointer; }
+.actions button.secondary { background: transparent; color: var(--accent); }
+.actions button.start { padding: 14px 28px; font-size: 1.1rem; font-weight: 600; border-radius: 10px; }
+.actions button.daily { animation: glow 2.2s ease-in-out infinite; }
+button { transition: transform .12s ease, background-color .2s, border-color .2s, color .2s; }
+button:active:not(:disabled) { transform: scale(.95); }
+.fade { animation: fadeUp .35s both; }
+body.locked { overflow: hidden; }
+
+/* Full-screen practice: one question per page. */
+.play { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; overflow-y: auto; animation: rise .35s cubic-bezier(.2, .8, .2, 1); }
+.play-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px; max-width: 640px; width: 100%; margin: 0 auto; }
+.close { font: inherit; font-size: 1.3rem; line-height: 1; background: none; border: 0; color: var(--muted); padding: 8px; cursor: pointer; }
+.progress { flex: 1; height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .45s cubic-bezier(.2, .8, .2, 1); }
+.stage { flex: 1; display: flex; }
+.page { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 16px 16px 40px; max-width: 640px; width: 100%; margin: 0 auto; animation: slideIn .35s cubic-bezier(.2, .8, .2, 1); }
+.qnum { color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; margin: 0; }
+.big-q { font-size: clamp(1.5rem, 6vw, 2.2rem); font-weight: 650; line-height: 1.3; margin: 0; }
+.big-q:focus { outline: none; }
+.page .choices { max-width: none; gap: 12px; }
+.page .choices button { min-height: 72px; font-size: 1.3rem; border-radius: 14px; border-width: 2px; }
+.feedback { min-height: 5em; margin: 0; }
+.feedback .actions { margin-top: 10px; }
+
+/* End-of-set summary. */
+.done { justify-content: flex-start; text-align: center; }
+.done h2 { margin: 0; }
+.ring { position: relative; width: 160px; height: 160px; margin: 8px auto 0; animation: pop .6s .9s; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 10; }
+.ring .track { stroke: var(--border); }
+.ring .arc { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 1.2s cubic-bezier(.2, .8, .2, 1); }
+.ring .pct { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+.tile b { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.tile span { color: var(--muted); font-size: .85rem; }
+.stagger { animation: fadeUp .45s both; animation-delay: calc(var(--d, 0) * 60ms + 300ms); }
+.review { list-style: none; padding: 0; margin: 0; text-align: left; display: grid; gap: 6px; }
+.review li { display: flex; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+.review .mark { font-weight: 700; }
+.review .retry { color: var(--accent); }
+.done .actions { justify-content: center; }
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+
+/* History. */
+.hist { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin: 12px 0; }
+.hist h3 { margin-top: 0; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.chart h4 { margin: 0 0 4px; font-size: .9rem; color: var(--muted); font-weight: 600; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1s .1s ease-out forwards; }
+.chart .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; transition: r .2s; }
+.chart .dot.on { r: 7px; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart text { fill: var(--muted); font-size: 10px; }
+.log { list-style: none; padding: 0; margin: 8px 0 0; }
+.log li { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--border); }
+.log .when { flex: 1 1 150px; color: var(--muted); font-size: .92rem; }
+.log li.gone { animation: out .3s forwards; }
+.del { font: inherit; font-size: .85rem; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+.del.armed { border-color: var(--bad); color: var(--bad); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(32px); } }
+@keyframes slideIn { from { opacity: 0; transform: translateX(48px); } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pop { 40% { transform: scale(1.08); } }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes glow { 50% { box-shadow: 0 0 0 8px transparent, 0 0 18px var(--accent); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes out { to { opacity: 0; transform: translateX(48px); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+.score { font-weight: 600; }
+.tips { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
+.tips ul { margin: 4px 0; padding-left: 1.2em; }
+details summary { cursor: pointer; font-weight: 600; }
+.methods { margin-top: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
+.methods summary { font-size: 1.15rem; }
+.methods .card { background: var(--bg); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MathEveryDay</h1>
+  <p class="lead">Proven techniques for +, −, ×, ÷, percents, ratios and rates, in four tiers. Practice first; open the methods when you get stuck.</p>
+  <div class="bar" id="streak" aria-live="polite"></div>
+  <div class="row">
+    <details class="tips">
+      <summary>How to train</summary>
+      <ul>
+        <li>One set a day keeps your streak. Say each step under your breath, no paper.</li>
+        <li>Go for accuracy first, then speed. Move up a tier when you score 90%+ on two fresh sets in a row.</li>
+        <li>Before you pick an answer, estimate. Wrong choices are often close, so check the last digit and the size.</li>
+        <li>Every 3 streak days earns a ❄ freeze. A freeze covers one missed day automatically.</li>
+      </ul>
+    </details>
+    <details class="tips">
+      <summary>Daily reminder</summary>
+      <label><input type="checkbox" id="remOn"> Remind me at <input type="time" id="remAt"></label>
+      <p class="note" id="remNote"></p>
+    </details>
+  </div>
+  <nav role="tablist" aria-label="Difficulty tiers"></nav>
+  <main id="tier" role="tabpanel"></main>
+</div>
+
+<script>
+// ---------- helpers ----------
+const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = arr => arr[r(0, arr.length - 1)];
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const round2 = x => Math.round(x * 100) / 100;
+const fmt = x => typeof x === 'number' ? x.toLocaleString('en-US', { maximumFractionDigits: 2 }) : x;
+const money = x => '$' + x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function coprimePair(max) {
+  let x, y;
+  do { x = r(1, max); y = r(1, max); } while (x === y || gcd(x, y) > 1);
+  return [x, y];
+}
+
+const CONV = [['hours', 'minutes', 60], ['minutes', 'seconds', 60], ['km', 'meters', 1000], ['feet', 'inches', 12], ['yards', 'feet', 3], ['dollars', 'cents', 100]];
+
+// Each tier: methods = [topic, name, rule, why, example]; gens return {q, a, m, tol?} where m is a method name.
+const TIERS = [
+{
+  name: 'Tier 1 · Foundations',
+  methods: [
+    ['Add', 'Make tens', 'Shift a few units from one number to the other so one becomes a round number.', 'Moving 2 from one addend to the other leaves the sum unchanged.', '38 + 47 → 40 + 45 = 85'],
+    ['Add', 'Left-to-right adding', 'Add the tens first, then the ones, keeping one running total.', 'You say the big part first, so there is only one number to hold.', '56 + 37 → 56 + 30 = 86 → 86 + 7 = 93'],
+    ['Subtract', 'Count up', 'Count up from the smaller number to the larger in easy jumps and add up the jumps.', 'a − b is the distance from b to a.', '103 − 67: 67→70 (3), 70→100 (30), 100→103 (3) = 36'],
+    ['Multiply', '×10, ×5, ×2', '×10: add a zero. ×5: ×10 then halve. ×2: double each place value.', '5 = 10 ÷ 2.', '48 × 5 → 480 ÷ 2 = 240'],
+    ['Divide', 'Halving', 'Split the number into easy parts and halve each part.', 'Half of (a + b) = half of a + half of b.', 'half of 374 → 150 + 37 = 187'],
+    ['Divide', 'Divisibility rules', 'By 2: last digit even. By 3: digit sum divisible by 3. By 5: ends in 0 or 5. By 9: digit sum divisible by 9. By 10: ends in 0.', 'Each power of 10 leaves remainder 1 when divided by 3 or 9, so every digit counts at face value.', '4,518 → 4+5+1+8 = 18 → divisible by 3 and 9'],
+    ['Percents', '10%, 50%, 25%', '10%: move the decimal one place left. 50%: halve. 25%: halve twice.', 'Percent means per 100: 10% = 1/10, 50% = 1/2, 25% = 1/4.', '25% of 360 → 180 → 90'],
+    ['Ratios', 'Simplify', 'Divide both sides by their greatest common factor.', 'A ratio is unchanged when both sides are scaled by the same amount.', '24:36 → ÷12 → 2:3'],
+    ['Ratios', 'Scale up/down', 'Find the multiplier between the two quantities and apply it to every part.', 'Ratios stay constant under scaling.', '3 cups per 2 cakes → 8 cakes is ×4 → 12 cups'],
+    ['Ratios', 'Part to part', 'Find the multiplier from the part you know, apply it to the other part.', '3:5 with 18 boys means each "share" is 18 ÷ 3 = 6.', 'boys:girls = 3:5, 18 boys → ×6 → 30 girls'],
+    ['Rates', 'Unit price', 'Total cost ÷ quantity = price of one.', 'A rate is "per one".', '6 for $42 → $7 each'],
+    ['Rates', 'Distance = speed × time', 'D = S × T. Cover the one you want: S = D ÷ T, T = D ÷ S.', 'Speed is distance per hour, so hours × speed = distance.', '55 mph for 4 h → 50×4 + 5×4 = 220 miles'],
+  ],
+  gens: [
+    () => { const a = r(1, 8) * 10 + pick([7, 8, 9]), b = r(12, 89); return { q: `${a} + ${b}`, a: a + b, m: 'Make tens' }; },
+    () => { const a = r(21, 89), b = r(11, 79); return { q: `${a} + ${b}`, a: a + b, m: 'Left-to-right adding' }; },
+    () => { const a = r(101, 199), b = r(31, 99); return { q: `${a} − ${b}`, a: a - b, m: 'Count up' }; },
+    () => { const n = r(12, 240), k = pick([2, 5, 10]); return { q: `${n} × ${k}`, a: n * k, m: '×10, ×5, ×2' }; },
+    () => { const n = 2 * r(51, 499); return { q: `Half of ${n}`, a: n / 2, m: 'Halving' }; },
+    () => {
+      const d = pick([2, 3, 5, 9, 10]), yes = r(0, 1) === 1, base = r(12, 1111);
+      const n = yes ? d * base : d * base + r(1, d - 1);
+      return { q: `Is ${fmt(n)} divisible by ${d}? (yes/no)`, a: yes ? 'yes' : 'no', m: 'Divisibility rules' };
+    },
+    () => { const p = pick([10, 50, 25]), b = r(2, 50) * 20; return { q: `${p}% of ${b}`, a: b * p / 100, m: '10%, 50%, 25%' }; },
+    () => { const [x, y] = coprimePair(9), g = r(2, 12); return { q: `Simplify ${x * g}:${y * g}`, a: `${x}:${y}`, m: 'Simplify' }; },
+    () => { const c = r(2, 5), k = r(2, 4), f = r(2, 6); return { q: `A recipe uses ${c} cups of flour for ${k} cakes. Cups for ${k * f} cakes?`, a: c * f, m: 'Scale up/down' }; },
+    () => { const [x, y] = coprimePair(9), f = r(2, 9); return { q: `Boys to girls is ${x}:${y}. There are ${x * f} boys. How many girls?`, a: y * f, m: 'Part to part' }; },
+    () => { const p = r(2, 15), k = r(2, 9); return { q: `${k} notebooks cost $${k * p}. Price of one?`, a: p, m: 'Unit price' }; },
+    () => { const s = r(6, 14) * 5, t = r(2, 6); return { q: `Drive ${s} mph for ${t} hours. Miles traveled?`, a: s * t, m: 'Distance = speed × time' }; },
+    () => { const s = r(6, 14) * 5, t = r(2, 6); return { q: `${s * t} miles at ${s} mph. How many hours?`, a: t, m: 'Distance = speed × time' }; },
+  ],
+},
+{
+  name: 'Tier 2 · Intermediate',
+  methods: [
+    ['Add & Subtract', 'Round & compensate', 'Round one number to a friendly value, compute, then undo the rounding.', '+198 is +200 − 2; −69 is −70 + 1.', '347 + 198 → 547 − 2 = 545 · 512 − 69 → 442 + 1 = 443'],
+    ['Add & Subtract', 'Complements to 100/1000', 'To subtract from 1000: take each digit from 9, and the last non-zero digit from 10. Keep any trailing zeros.', '1000 − n = (999 − n) + 1, and 999 − n never needs borrowing.', '1000 − 368 → 6, 3, 2 → 632'],
+    ['Multiply', 'Distributive split', 'Break the larger number into tens and ones, multiply each part, add.', 'a × (b + c) = a×b + a×c.', '47 × 6 → 240 + 42 = 282'],
+    ['Multiply', '×9 and ×11', '×9: ×10 minus the number. ×11 (2-digit): spread the digits apart and put their sum in the middle, carrying if it is 10 or more.', '9 = 10 − 1 and 11 = 10 + 1.', '67×9 = 670 − 67 = 603 · 72×11 → 7(9)2 = 792 · 85×11 → 8(13)5 = 935'],
+    ['Multiply', '×25', '×100, then divide by 4.', '25 = 100 ÷ 4.', '36 × 25 → 3600 ÷ 4 = 900'],
+    ['Divide', 'Chunking', 'Pull out easy multiples of the divisor, then add up the partial answers.', 'Division distributes over addition: (a + b) ÷ d = a÷d + b÷d.', '432 ÷ 6 → 420÷6 = 70, 12÷6 = 2 → 72'],
+    ['Percents', '1% and 5% blocks', '1%: move the decimal two places left. 5%: half of 10%. Build the rest: 15% = 10% + 5%, 35% = 3×10% + 5%.', 'Percents add: (a% + b%) of n = a% of n + b% of n.', '15% of 80 → 8 + 4 = 12'],
+    ['Percents', 'Swap: x% of y = y% of x', 'If one direction is hard, flip it.', 'Both equal x × y ÷ 100.', '16% of 25 → 25% of 16 = 4'],
+    ['Percents', 'Percent change', '(new − old) ÷ old × 100. Always divide by the old value.', 'Change is measured relative to where you started.', '$80 → $92: +12 ÷ 80 = 15% increase'],
+    ['Ratios', 'Part to whole', 'Add the parts to get the whole. Each part is part ÷ total.', 'A ratio of 3:2 splits the total into 5 equal shares.', 'red:blue = 3:2 → red = 3/5 = 60%'],
+    ['Ratios', 'Split in a ratio', 'Total ÷ (sum of parts) = one share. Multiply each part by the share.', 'Same shares idea as part to whole.', '$90 in 4:5 → 90 ÷ 9 = 10 → $40 and $50'],
+    ['Ratios', 'Cross-multiply', 'a/b = x/c → find the scale factor c ÷ b, then x = a × factor.', 'Equal fractions are scaled copies of each other.', '3/4 = x/28 → 28 ÷ 4 = 7 → x = 21'],
+    ['Rates', 'Unit conversions', 'Memorize: 60 min/h, 60 s/min, 1000 m/km, 12 in/ft, 3 ft/yd, 100 ¢/$. Big unit → small: multiply. Small → big: divide.', 'Multiplying by (60 min / 1 h) is multiplying by 1.', '2.5 h × 60 = 150 min'],
+    ['Rates', 'Compare unit prices', 'Divide price by count for each option, or scale both to a common count.', 'Only the per-item price is comparable.', '4 for $3.00 vs 6 for $4.20 → $0.75 vs $0.70 → second is cheaper'],
+    ['Rates', 'Time to finish', 'Time = amount ÷ rate.', 'A rate is amount per unit of time.', '360 pages at 24/min → 15 min'],
+  ],
+  gens: [
+    () => { const a = r(120, 899), b = r(1, 8) * 100 + pick([97, 98, 99]); return { q: `${a} + ${b}`, a: a + b, m: 'Round & compensate' }; },
+    () => { const a = r(300, 999), b = r(2, 9) * 10 - r(1, 2); return { q: `${a} − ${b}`, a: a - b, m: 'Round & compensate' }; },
+    () => {
+      const big = pick([100, 1000]), n = big === 100 ? r(11, 99) : r(101, 999);
+      return { q: `${big} − ${n}`, a: big - n, m: 'Complements to 100/1000' };
+    },
+    () => { let a; do a = r(13, 99); while (a % 10 === 0); const k = r(3, 9); return { q: `${a} × ${k}`, a: a * k, m: 'Distributive split' }; },
+    () => { const n = r(12, 99), k = pick([9, 11]); return { q: `${n} × ${k}`, a: n * k, m: '×9 and ×11' }; },
+    () => { const n = r(12, 96); return { q: `${n} × 25`, a: n * 25, m: '×25' }; },
+    () => { const d = r(3, 9), q = r(12, 99); return { q: `${d * q} ÷ ${d}`, a: q, m: 'Chunking' }; },
+    () => { const p = pick([1, 2, 3, 5, 15, 35, 45]), b = r(2, 40) * 20; return { q: `${p}% of ${b}`, a: round2(b * p / 100), m: '1% and 5% blocks' }; },
+    () => { const x = pick([4, 8, 12, 16, 24, 28, 32, 36, 44, 48]), y = pick([25, 50]); return { q: `${x}% of ${y}`, a: x * y / 100, m: 'Swap: x% of y = y% of x' }; },
+    () => {
+      const old = r(2, 20) * 20, p = pick([5, 10, 15, 20, 25, 30, 40, 50, 75]), up = r(0, 1) === 1;
+      const now = old * (up ? 100 + p : 100 - p) / 100;
+      return { q: `$${old} → $${now}. Percent ${up ? 'increase' : 'decrease'}?`, a: p, m: 'Percent change' };
+    },
+    () => {
+      const [x, y] = pick([[1, 1], [1, 3], [3, 1], [1, 4], [2, 3], [3, 2], [4, 1], [3, 7], [7, 3], [1, 9], [9, 1], [3, 17], [7, 13], [9, 11]]);
+      return { q: `Red to blue is ${x}:${y}. What percent are red?`, a: x / (x + y) * 100, m: 'Part to whole' };
+    },
+    () => { const [x, y] = coprimePair(7), k = r(2, 20); return { q: `Split $${(x + y) * k} in the ratio ${x}:${y}. Larger share?`, a: Math.max(x, y) * k, m: 'Split in a ratio' }; },
+    () => { const b = r(2, 9), a = r(1, 12), f = r(2, 9); return { q: `${a}/${b} = x/${b * f}. x = ?`, a: a * f, m: 'Cross-multiply' }; },
+    () => { const [from, to, f] = pick(CONV), n = r(2, 12) + pick([0, 0.5]); return { q: `${n} ${from} = ? ${to}`, a: n * f, m: 'Unit conversions' }; },
+    () => { const [from, to, f] = pick(CONV), n = r(2, 12) + pick([0, 0.5]); return { q: `${fmt(n * f)} ${to} = ? ${from}`, a: n, m: 'Unit conversions' }; },
+    () => {
+      let u1, u2, n1, n2;
+      do { u1 = r(30, 150); u2 = r(30, 150); } while (u1 === u2 || Math.abs(u1 - u2) > 30);
+      do { n1 = r(2, 8); n2 = r(2, 8); } while (n1 === n2);
+      return { q: `Pack A: ${n1} for ${money(n1 * u1 / 100)}. Pack B: ${n2} for ${money(n2 * u2 / 100)}. Cheaper per item? (A/B)`, a: u1 < u2 ? 'A' : 'B', m: 'Compare unit prices' };
+    },
+    () => { const rate = r(5, 40), t = r(3, 25); return { q: `A printer does ${rate} pages/min. Minutes for ${rate * t} pages?`, a: t, m: 'Time to finish' }; },
+  ],
+},
+{
+  name: 'Tier 3 · Advanced',
+  methods: [
+    ['Multiply', 'Near-base (100)', 'Write each number\'s distance from 100. Left part: one number plus the other\'s distance (minus if below 100). Right two digits: multiply the distances.', '(100 − a)(100 − b) = 100(100 − a − b) + ab.', '97×94: 94 − 3 = 91, 3×6 = 18 → 9118 · 104×107: 111, 28 → 11128'],
+    ['Multiply', 'Squares ending in 5', 'For n5²: compute n × (n + 1), then write 25 after it.', '(10n + 5)² = 100·n(n + 1) + 25.', '65² → 6×7 = 42 → 4225'],
+    ['Multiply', 'Difference of squares', 'For two numbers the same distance d from a round m: (m − d)(m + d) = m² − d².', 'The cross terms cancel.', '48 × 52 = 2500 − 4 = 2496'],
+    ['Multiply', '(a ± b)²', 'Split into a round number and a small one: a² ± 2ab + b².', 'Expand the square.', '62² = 3600 + 240 + 4 = 3844 · 79² = 6400 − 160 + 1 = 6241'],
+    ['Multiply', 'Doubling & halving', 'Halve one factor and double the other until one becomes round.', '(a ÷ 2)(2b) = ab.', '16 × 35 → 8 × 70 = 560'],
+    ['Divide', '÷5 and ÷25', '÷5 = ×2 then ÷10. ÷25 = ×4 then ÷100.', '1/5 = 2/10 and 1/25 = 4/100.', '435 ÷ 5 → 870 ÷ 10 = 87 · 315 ÷ 25 → 1260 ÷ 100 = 12.6'],
+    ['Divide', 'Fraction ↔ percent table', 'Memorize: 1/2 50 · 1/3 33.33 · 1/4 25 · 1/5 20 · 1/6 16.67 · 1/7 14.29 · 1/8 12.5 · 1/9 11.11 · 1/10 10 · 1/11 9.09 · 1/12 8.33. Then multiply for other numerators.', 'a/b = a × (1/b).', '3/8 → 3 × 12.5 = 37.5% · 5/6 → 5 × 16.67 = 83.33%'],
+    ['Percents', 'Successive changes', 'Turn each change into a multiplier and multiply. Never just add the percents.', 'The second change applies to the new amount, not the original.', '+20% then −20% → 1.2 × 0.8 = 0.96 → −4%'],
+    ['Percents', 'Reverse percent', 'Divide the final amount by the multiplier that produced it.', 'final = original × multiplier.', 'After 25% off it costs $60 → 60 ÷ 0.75 = $80'],
+    ['Percents', 'Discount + tax stacking', 'Multiply by each factor in turn. Order does not matter.', 'Multiplication is commutative.', '$50, 20% off, 8% tax → 50 × 0.8 = 40 → 40 × 1.08 = $43.20'],
+    ['Ratios', 'Combining ratios', 'Make the shared term equal using a common multiple, then read off all three.', 'Each ratio can be scaled independently.', 'a:b = 2:3, b:c = 4:5 → 8:12 and 12:15 → 8:12:15'],
+    ['Ratios', 'Weighted average', 'Start at one value and move toward the other by the share of the total that group has.', 'Same as Σ(count × value) ÷ total, with smaller numbers.', '3 at 80, 2 at 90 → 80 + (2/5)×10 = 84'],
+    ['Rates', 'km/h ↔ m/s', 'km/h ÷ 3.6 = m/s. m/s × 3.6 = km/h.', '1 km/h = 1000 m ÷ 3600 s.', '72 km/h → 20 m/s'],
+    ['Rates', 'Working together', 'Add the rates: 1/a + 1/b. For two workers the time is ab ÷ (a + b).', 'Rates add; times do not.', '3 h and 6 h → 18 ÷ 9 = 2 h'],
+    ['Rates', 'Relative speed', 'Moving toward each other: add the speeds. Same direction: subtract them.', 'The gap closes at the combined (or difference) speed.', '300 km apart at 70 and 80 km/h → 300 ÷ 150 = 2 h'],
+  ],
+  gens: [
+    () => { const s = pick([-1, 1]), a = 100 + s * r(1, 9), b = 100 + s * r(1, 9); return { q: `${a} × ${b}`, a: a * b, m: 'Near-base (100)' }; },
+    () => { const n = r(1, 19) * 10 + 5; return { q: `${n}²`, a: n * n, m: 'Squares ending in 5' }; },
+    () => { const c = r(2, 9) * 10, d = r(1, 4); return { q: `${c - d} × ${c + d}`, a: c * c - d * d, m: 'Difference of squares' }; },
+    () => { const n = r(2, 9) * 10 + pick([-2, -1, 1, 2]); return { q: `${n}²`, a: n * n, m: '(a ± b)²' }; },
+    () => { const a = 2 * r(3, 12), b = r(1, 9) * 10 + 5; return { q: `${a} × ${b}`, a: a * b, m: 'Doubling & halving' }; },
+    () => { const d = pick([5, 25]), n = r(13, 999); return { q: `${n} ÷ ${d}`, a: round2(n / d), m: '÷5 and ÷25' }; },
+    () => {
+      const b = pick([3, 6, 7, 8, 9, 11, 12]); let a; do a = r(1, b - 1); while (gcd(a, b) > 1);
+      return { q: `${a}/${b} as a percent (2 decimals)`, a: round2(a / b * 100), m: 'Fraction ↔ percent table', tol: 0.011 };
+    },
+    () => {
+      const p = pick([10, 20, 25, 50]), q = pick([10, 20, 25, 50]);
+      return { q: `+${p}% then −${q}%. Net % change? (negative = loss)`, a: round2((100 + p) * (100 - q) / 100 - 100), m: 'Successive changes' };
+    },
+    () => {
+      const orig = r(2, 30) * 20, p = pick([10, 20, 25, 40, 50]), off = r(0, 1) === 1;
+      const fin = orig * (off ? 100 - p : 100 + p) / 100;
+      return { q: `After a ${p}% ${off ? 'discount' : 'markup'} the price is $${fmt(fin)}. Original price?`, a: orig, m: 'Reverse percent' };
+    },
+    () => {
+      const price = r(1, 30) * 20, d = pick([10, 20, 25]), t = pick([5, 8, 10]);
+      return { q: `$${price} item, ${d}% off, then ${t}% tax. Final price?`, a: round2(price * (100 - d) * (100 + t) / 10000), m: 'Discount + tax stacking' };
+    },
+    () => {
+      let x, y, z; do { x = r(1, 9); y = r(1, 9); z = r(1, 9); } while (gcd(gcd(x, y), z) > 1);
+      const g1 = gcd(x, y), g2 = gcd(y, z);
+      return { q: `a:b = ${x / g1}:${y / g1} and b:c = ${y / g2}:${z / g2}. Find a:b:c.`, a: `${x}:${y}:${z}`, m: 'Combining ratios' };
+    },
+    () => {
+      const n = pick([4, 5, 10, 20]), n1 = r(1, n - 1); let m1, m2; do { m1 = r(60, 99); m2 = r(60, 99); } while (m1 === m2);
+      return { q: `${n1} students averaged ${m1}, ${n - n1} averaged ${m2}. Overall average?`, a: round2((n1 * m1 + (n - n1) * m2) / n), m: 'Weighted average' };
+    },
+    () => { const v = 18 * r(1, 8); return { q: `${v} km/h in m/s`, a: v / 18 * 5, m: 'km/h ↔ m/s' }; },
+    () => { const v = r(2, 40); return { q: `${v} m/s in km/h`, a: round2(v * 3.6), m: 'km/h ↔ m/s' }; },
+    () => {
+      const [a, b] = pick([[2, 3], [3, 6], [4, 12], [6, 12], [2, 2], [3, 3], [10, 15], [12, 24], [5, 20], [20, 30], [4, 6], [1, 4], [2, 8], [5, 5]]);
+      return { q: `A alone takes ${a} h, B alone takes ${b} h. Hours working together?`, a: round2(a * b / (a + b)), m: 'Working together' };
+    },
+    () => {
+      const t = pick([1, 1.5, 2, 2.5, 3, 4]), v1 = r(4, 12) * 10, v2 = r(4, 12) * 10;
+      return { q: `Two cars ${(v1 + v2) * t} km apart drive toward each other at ${v1} and ${v2} km/h. Hours until they meet?`, a: t, m: 'Relative speed' };
+    },
+    () => {
+      const t = pick([1, 1.5, 2, 2.5, 3, 4]), slow = r(4, 11) * 10, fast = slow + r(1, 4) * 10;
+      return { q: `A car at ${fast} km/h chases one ${(fast - slow) * t} km ahead going ${slow} km/h. Hours to catch up?`, a: t, m: 'Relative speed' };
+    },
+  ],
+},
+{
+  name: 'Tier 4 · Expert',
+  methods: [
+    ['Multiply', 'Criss-cross (2-digit × 2-digit)', 'For AB × CD: ones = B×D; tens = A×D + B×C; hundreds = A×C. Carry leftward at each step.', 'Expanding (10A + B)(10C + D).', '43×27: 3×7 = 21 → 1, carry 2 · 4×7 + 3×2 + 2 = 36 → 6, carry 3 · 4×2 + 3 = 11 → 1161'],
+    ['Multiply', '3-digit × 1-digit', 'Go left to right: hundreds, then tens, then ones, keeping a running total.', 'Distributive split, one place at a time.', '476 × 7 → 2800 + 490 + 42 = 3332'],
+    ['Multiply', 'Round, then adjust', 'Round to a friendly number, multiply, then subtract the overshoot times the multiplier.', '(a − e) × k = a×k − e×k.', '$19.98 × 6 → 120 − 0.12 = $119.88'],
+    ['Check', 'Casting out nines', 'Reduce each factor to its digit sum (repeat until one digit). Multiply those, reduce again, and compare with the answer\'s digit sum. A mismatch proves the answer is wrong. Also check the last digit.', 'Every number has the same remainder mod 9 as its digit sum.', '38×47 = 1786? 2 × 2 = 4; 1+7+8+6 = 22 → 4 ✓; 8×7 ends in 6 ✓'],
+    ['Percents', 'Compound growth', 'Multiply by (1 + r) once per period. For two periods, (1 + r)² = 1 + 2r + r².', 'Growth applies to the new total each time.', '$1,000 at 10% for 2 years → 1000 × 1.21 = $1,210'],
+    ['Percents', 'Rule of 72', 'Years to double ≈ 72 ÷ yearly rate (in %).', 'ln 2 ≈ 0.693, nudged to 72 because it has many divisors.', '8% a year → 72 ÷ 8 = 9 years'],
+    ['Percents', 'Points vs percent', 'Percentage points = plain difference of two rates. Percent change = that difference ÷ the old rate.', 'One is absolute change, the other relative change.', '20% → 25%: +5 points, but +25%'],
+    ['Ratios', 'Ratio change', 'Hold the quantity that does not change fixed, rescale the new ratio to it, then take the difference.', 'Only one side of the ratio moves.', 'red:blue 2:3 with 12 blue (8 red). Make it 5:3 → red = 12 × 5/3 = 20 → add 12'],
+    ['Ratios', 'Inverse proportion', 'When one quantity doubles, the other halves: x₁·y₁ = x₂·y₂. Find the constant product first.', 'The total work is fixed.', '6 workers × 10 days = 60 worker-days → 4 workers: 15 days'],
+    ['Rates', 'Average speed', 'Same distance each way: 2ab ÷ (a + b), NOT (a + b) ÷ 2.', 'You spend more time at the slower speed.', '30 there, 60 back → 3600 ÷ 90 = 40'],
+    ['Rates', 'Annual ↔ monthly ↔ hourly', 'Yearly ÷ 12 = monthly. Hourly × 2,000 ≈ yearly (40 h × 50 weeks).', 'Just unit conversion with time.', '$60,000/yr → $5,000/mo · $25/h → $50,000/yr'],
+    ['Rates', 'Chained rates', 'Line the units up so they cancel: per minute × 60 × hours.', 'Each step multiplies by a conversion that equals 1.', '72 beats/min × 60 = 4,320/h × 24 = 103,680/day'],
+  ],
+  gens: [
+    () => { let a, b; do { a = r(21, 99); b = r(21, 99); } while (a % 10 === 0 || b % 10 === 0); return { q: `${a} × ${b}`, a: a * b, m: 'Criss-cross (2-digit × 2-digit)' }; },
+    () => { const a = r(101, 999), k = r(3, 9); return { q: `${a} × ${k}`, a: a * k, m: '3-digit × 1-digit' }; },
+    () => { const p = round2(r(2, 49) + pick([0.99, 0.98, 0.95])), k = r(3, 9); return { q: `${money(p)} × ${k}`, a: round2(p * k), m: 'Round, then adjust' }; },
+    () => {
+      const a = r(123, 999), b = r(12, 99), c = a * b, right = r(0, 1) === 1;
+      const shown = right ? c : c + pick([10, -10, 100, -100, 20, -20]);
+      return { q: `Is ${a} × ${b} = ${fmt(shown)}? (yes/no)`, a: right ? 'yes' : 'no', m: 'Casting out nines' };
+    },
+    () => { const P = r(1, 20) * 100, rate = pick([5, 10, 20]); return { q: `$${fmt(P)} at ${rate}% a year, compounded yearly, for 2 years. Final amount?`, a: round2(P * (100 + rate) ** 2 / 10000), m: 'Compound growth' }; },
+    () => { const rate = pick([2, 3, 4, 6, 8, 9, 12, 18, 24]); return { q: `At ${rate}% a year, about how many years to double?`, a: 72 / rate, m: 'Rule of 72' }; },
+    () => {
+      const a0 = pick([4, 5, 8, 10, 20, 25, 40, 50]); let b0; do b0 = r(1, 60); while (b0 === a0);
+      return { q: `A rate goes from ${a0}% to ${b0}%. Change in percentage points? (negative if it falls)`, a: b0 - a0, m: 'Points vs percent' };
+    },
+    () => {
+      const a0 = pick([4, 5, 8, 10, 20, 25, 40, 50]); let b0; do b0 = r(1, 60); while (b0 === a0);
+      return { q: `A rate goes from ${a0}% to ${b0}%. Percent change? (negative if it falls)`, a: round2((b0 - a0) / a0 * 100), m: 'Points vs percent' };
+    },
+    () => {
+      const [x, y] = coprimePair(6), k = r(2, 8), x2 = x + r(1, 5), g = gcd(x2, y);
+      return { q: `Red to blue is ${x}:${y} with ${y * k} blue. How many red must be added to make it ${x2 / g}:${y / g}?`, a: (x2 - x) * k, m: 'Ratio change' };
+    },
+    () => {
+      for (;;) {
+        const w2 = r(2, 12), d2 = r(2, 12), tot = w2 * d2;
+        const ws = []; for (let w = 2; w < tot; w++) if (tot % w === 0 && w !== w2) ws.push(w);
+        if (!ws.length) continue;
+        const w = pick(ws);
+        return { q: `${w} workers take ${tot / w} days. How many days for ${w2} workers?`, a: d2, m: 'Inverse proportion' };
+      }
+    },
+    () => {
+      let [a, b] = pick([[30, 60], [40, 60], [20, 30], [60, 90], [30, 70], [10, 15], [12, 24], [45, 90], [50, 75], [30, 45], [20, 80], [60, 120]]);
+      if (r(0, 1)) [a, b] = [b, a];
+      return { q: `Drive there at ${a} mph and back the same way at ${b} mph. Average speed?`, a: 2 * a * b / (a + b), m: 'Average speed' };
+    },
+    () => { const m = r(20, 150) * 100; return { q: `$${fmt(m * 12)} a year is how much per month?`, a: m, m: 'Annual ↔ monthly ↔ hourly' }; },
+    () => { const m = r(20, 150) * 50; return { q: `$${fmt(m)} a month is how much per year?`, a: m * 12, m: 'Annual ↔ monthly ↔ hourly' }; },
+    () => { const h = r(12, 60); return { q: `$${h}/hour, 40 h/week, 50 weeks/year. Yearly pay?`, a: h * 2000, m: 'Annual ↔ monthly ↔ hourly' }; },
+    () => { const b = r(60, 90); return { q: `A heart beats ${b} times a minute. Beats per day?`, a: b * 60 * 24, m: 'Chained rates' }; },
+    () => { const p = r(3, 25); return { q: `A machine makes ${p} parts a minute. Parts in an 8-hour shift?`, a: p * 60 * 8, m: 'Chained rates' }; },
+  ],
+},
+];
+
+const shuffle = arr => arr.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+
+// Multiple-choice options as display strings: the answer plus near-miss distractors.
+function choices(p) {
+  const a = p.a;
+  if (a === 'yes' || a === 'no') return ['yes', 'no'];
+  if (a === 'A' || a === 'B') return ['A', 'B'];
+  const wrong = new Set();
+  if (typeof a === 'string') { // ratio like 2:3 or 2:3:5
+    const parts = a.split(':').map(Number), rev = [...parts].reverse().join(':');
+    if (rev !== a) wrong.add(rev);
+    while (wrong.size < 3) {
+      const q = [...parts], i = r(0, q.length - 1);
+      q[i] += pick([-1, 1, 2]);
+      if (q[i] > 0 && q.join(':') !== a) wrong.add(q.join(':'));
+    }
+    return shuffle([a, ...[...wrong].slice(0, 3)]);
+  }
+  // Step matches the answer's precision; tolerance answers get whole-number steps so no distractor is "close enough".
+  const u = p.tol || Number.isInteger(a) ? 1 : Number.isInteger(round2(a * 10)) ? 0.1 : 0.01;
+  const rel = Math.max(u, Math.round(Math.abs(a) * 0.1 / u) * u);
+  const deltas = [u, 2 * u, 10 * u, rel, 2 * rel];
+  while (wrong.size < 3) {
+    const v = round2(a + pick(deltas) * pick([-1, 1]));
+    if (v !== a && (a <= 0 || v >= 0)) wrong.add(v);
+  }
+  return shuffle([a, ...wrong]).map(fmt);
+}
+
+// ---------- streak ----------
+const pad = n => String(n).padStart(2, '0');
+const dayStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dayNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+const numDay = n => new Date(n * 864e5).toISOString().slice(0, 10);
+
+// Covers missed days with freezes, or resets the streak. Returns {used, lost}.
+function settle(s, today) {
+  if (!s.lastDay) return { used: 0, lost: false };
+  const missed = dayNum(today) - dayNum(s.lastDay) - 1;
+  if (missed <= 0) return { used: 0, lost: false };
+  if (s.freezes >= missed) { s.freezes -= missed; s.lastDay = numDay(dayNum(today) - 1); return { used: missed, lost: false }; }
+  const lost = s.streak > 0;
+  s.streak = 0; s.lastDay = null;
+  return { used: 0, lost };
+}
+
+// Counts today once. +1 freeze at every 3rd streak day. Returns true if the streak grew.
+function completeDay(s, today) {
+  settle(s, today);
+  if (s.lastDay === today) return false;
+  s.streak++; s.lastDay = today;
+  if (s.streak % 3 === 0) s.freezes++;
+  return true;
+}
+
+// Removes one logged set. If it held its tier's best time, the best falls back to the next qualifying (80%+) set.
+function deleteSet(s, ts) {
+  const i = s.history.findIndex(h => h.ts === ts);
+  if (i < 0) return;
+  const [e] = s.history.splice(i, 1);
+  if (s.best[e.tier] !== e.secs) return;
+  const q = s.history.filter(h => h.tier === e.tier && h.right / h.total >= 0.8).map(h => h.secs);
+  if (q.length) s.best[e.tier] = Math.min(...q); else delete s.best[e.tier];
+}
+
+// Question n is always the same problem type; only its numbers change, so sets never run out.
+const makeSet = tier => tier.gens.map(g => g());
+
+// Open the page with ?test to run every generator 1,000 times and log failures to the console.
+function selfTest() {
+  let fails = 0;
+  TIERS.forEach(t => {
+    const names = new Set(t.methods.map(m => m[1]));
+    t.gens.forEach((g, gi) => {
+      for (let i = 0; i < 1000; i++) {
+        const p = g(), where = `${t.name} gen ${gi}: ${p.q}`;
+        const checks = [
+          [typeof p.q === 'string' && !/NaN|undefined|Infinity/.test(p.q), 'bad question'],
+          [names.has(p.m), `unknown method "${p.m}"`],
+          [typeof p.a === 'string' || (Number.isFinite(p.a) && (p.tol || Math.abs(p.a * 100 - Math.round(p.a * 100)) < 1e-6)), `answer ${p.a} not exact to 2 decimals`],
+        ];
+        const c = choices(p);
+        checks.push([c.length >= 2 && new Set(c).size === c.length && c.filter(o => o === fmt(p.a)).length === 1, `bad choices ${c} for ${fmt(p.a)}`]);
+        checks.forEach(([ok, msg]) => { if (!ok) { fails++; console.error(where, '→', msg); } });
+      }
+    });
+  });
+  // Streak rules: day 3 earns a freeze, one missed day spends it, two missed days with no freeze reset.
+  const s = { streak: 0, freezes: 0, lastDay: null }, steps = [
+    ['2026-01-01', 1, 0], ['2026-01-01', 1, 0], ['2026-01-02', 2, 0], ['2026-01-03', 3, 1],
+    ['2026-01-05', 4, 0], ['2026-01-08', 1, 0], ['2026-01-09', 2, 0], ['2026-01-10', 3, 1], ['2026-01-11', 4, 1],
+    ['2026-01-12', 5, 1], ['2026-01-13', 6, 2], ['2026-01-16', 7, 0], ['2026-02-01', 1, 0],
+  ];
+  steps.forEach(([day, streak, freezes]) => {
+    completeDay(s, day);
+    if (s.streak !== streak || s.freezes !== freezes) { fails++; console.error(`streak on ${day}: got ${s.streak}/${s.freezes}, want ${streak}/${freezes}`); }
+  });
+  // Deleting the best set falls back to the next 80%+ set; deleting the last qualifying one clears it.
+  const h = { best: { 0: 50 }, history: [
+    { ts: 1, tier: 0, right: 12, total: 12, secs: 50 }, { ts: 2, tier: 0, right: 11, total: 12, secs: 70 }, { ts: 3, tier: 0, right: 5, total: 12, secs: 30 },
+  ] };
+  deleteSet(h, 1); if (h.best[0] !== 70 || h.history.length !== 2) { fails++; console.error('deleteSet: best should fall back to 70', h); }
+  deleteSet(h, 2); if (0 in h.best || h.history.length !== 1) { fails++; console.error('deleteSet: best should clear', h); }
+  console.log(fails ? `selfTest: ${fails} failures` : 'selfTest: all passed');
+  return fails;
+}
+
+if (typeof document !== 'undefined') {
+  const nav = document.querySelector('nav'), main = document.getElementById('tier');
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // Saved state: streak, freezes, best times, reminder, and a log of every finished set. The Android app stores it natively so reminders can read it.
+  const store = {
+    load() { try { return JSON.parse((window.Android ? Android.load() : localStorage.getItem('mm')) || 'null'); } catch { return null; } },
+    save(s) { const j = JSON.stringify(s); try { window.Android ? Android.save(j) : localStorage.setItem('mm', j); } catch {} },
+  };
+  const state = Object.assign({ streak: 0, freezes: 0, lastDay: null, best: {}, remind: '19:00', history: [] }, store.load());
+  const clock = secs => `${Math.floor(secs / 60)}:${pad(secs % 60)}`;
+  let tick;
+
+  function renderStreak(msg = '') {
+    const done = state.lastDay === dayStr(new Date()), toFreeze = 3 - state.streak % 3;
+    document.getElementById('streak').innerHTML =
+      `<strong>🔥 ${state.streak}-day streak</strong><span>❄ ${state.freezes} freeze${state.freezes === 1 ? '' : 's'}</span>
+       <span>Today: ${done ? '✓ done' : 'not yet'}</span>
+       <span class="note">Next freeze in ${toFreeze} streak day${toFreeze === 1 ? '' : 's'}</span>${msg ? `<span class="note">${msg}</span>` : ''}`;
+  }
+
+  const opening = settle(state, dayStr(new Date()));
+  store.save(state);
+  renderStreak(opening.used ? `❄ ${opening.used} freeze${opening.used > 1 ? 's' : ''} saved your streak.` : opening.lost ? 'Streak reset. Start a new one today!' : '');
+
+  const remOn = document.getElementById('remOn'), remAt = document.getElementById('remAt');
+  remOn.checked = !!state.remind;
+  remAt.value = state.remind || '19:00';
+  document.getElementById('remNote').textContent = window.Android
+    ? 'Arrives around this time on days you have not practiced yet.'
+    : 'Notifications work in the Android app.';
+  remOn.onchange = remAt.onchange = () => { state.remind = remOn.checked ? remAt.value : ''; store.save(state); };
+
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const when = ts => new Date(ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const shortDay = ts => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const pctOf = h => Math.round(h.right / h.total * 100);
+  // Sets logged before second tries existed have no `second` field.
+  const scoreOf = h => `${h.right}/${h.total} (${pctOf(h)}%)${h.second ? ` · +${h.second} on 2nd try` : ''}`;
+
+  function renderStart(ti, box) {
+    const first = state.lastDay !== dayStr(new Date());
+    box.innerHTML = `<div class="actions"><button type="button" class="start${first ? ' daily' : ''}">${first ? 'Start Your Daily Practice' : 'Start Practice'}</button></div>`;
+    box.querySelector('.start').onclick = () => startSet(ti);
+  }
+
+  // One question per full-screen page, then a summary page that logs the set to history.
+  function startSet(ti) {
+    const tier = TIERS[ti], set = makeSet(tier), results = [], start = Date.now();
+    const play = document.createElement('div');
+    play.className = 'play';
+    play.setAttribute('role', 'dialog');
+    play.setAttribute('aria-modal', 'true');
+    play.setAttribute('aria-label', tier.name);
+    play.innerHTML = `<div class="play-top"><button type="button" class="close" aria-label="Close">✕</button>
+      <div class="progress"><i></i></div><span class="timer">0:00</span></div><div class="stage"></div>`;
+    document.body.append(play);
+    document.body.classList.add('locked');
+    const stage = play.querySelector('.stage'), bar = play.querySelector('.progress i'), timer = play.querySelector('.timer');
+    clearInterval(tick);
+    tick = setInterval(() => { timer.textContent = clock(Math.round((Date.now() - start) / 1000)); }, 1000);
+
+    const close = (then = () => show(ti)) => {
+      clearInterval(tick); play.remove(); document.body.classList.remove('locked');
+      if (window.Android) Android.inSet(false);
+      then();
+    };
+    play.querySelector('.close').onclick = () => close();
+    // The Android back button calls this while the set is open.
+    window.closeSet = () => close();
+    if (window.Android) Android.inSet(true);
+
+    function ask(i) {
+      const p = set[i], answer = String(fmt(p.a));
+      stage.innerHTML = `<div class="page"><p class="qnum">Question ${i + 1} of ${set.length}</p>
+        <p class="big-q" tabindex="-1">${esc(p.q)}</p>
+        <div class="choices" role="group" aria-label="Answers">${choices(p).map(o => `<button type="button">${esc(String(o))}</button>`).join('')}</div>
+        <div class="feedback" aria-live="polite"></div></div>`;
+      play.scrollTop = 0;
+      stage.querySelector('.big-q').focus();
+      const btns = stage.querySelectorAll('.choices button'), fb = stage.querySelector('.feedback');
+      const next = () => {
+        if (!play.isConnected) return; // closed during the auto-advance delay
+        if (i + 1 < set.length) ask(i + 1); else finish();
+      };
+      let first = null; // the first wrong pick, if any
+      btns.forEach(btn => btn.onclick = () => {
+        const ok = btn.textContent === answer;
+        // First miss: shake it, rule it out, and keep the answer hidden for a second try.
+        if (!ok && first == null) {
+          first = btn.textContent;
+          btn.disabled = true;
+          btn.classList.add('wrong');
+          fb.innerHTML = '<strong class="bad">✗ Not quite. Try again.</strong>';
+          return;
+        }
+        btns.forEach(b => { b.disabled = true; if (b.textContent === answer) b.classList.add('right'); });
+        if (!ok) btn.classList.add('wrong');
+        // tries: 1 = right first time, 2 = right on the second try, 0 = missed both.
+        const tries = ok ? (first == null ? 1 : 2) : 0;
+        results.push({ p, tries, first, picked: btn.textContent, answer });
+        bar.style.width = `${results.length / set.length * 100}%`;
+        if (ok) { fb.innerHTML = `<strong class="good">✓ Correct${tries === 2 ? ' on the second try' : ''}</strong>`; setTimeout(next, 700); return; }
+        fb.innerHTML = `<strong class="bad">✗ The answer is ${esc(answer)}</strong><div class="why">Method: ${esc(p.m)}</div>
+          <div class="actions"><button type="button">${i + 1 < set.length ? 'Next →' : 'See results'}</button></div>`;
+        fb.querySelector('button').onclick = next;
+      });
+    }
+
+    function finish() {
+      clearInterval(tick);
+      const secs = Math.round((Date.now() - start) / 1000), total = set.length;
+      const right = results.filter(x => x.tries === 1).length, second = results.filter(x => x.tries === 2).length;
+      const pct = Math.round(right / total * 100), prev = state.best[ti];
+      const last = state.history.filter(h => h.tier === ti).pop();
+      // Best time only counts with 80%+ right on the first try, so random tapping can't set it.
+      const newBest = right / total >= 0.8 && (prev == null || secs < prev);
+      if (newBest) state.best[ti] = secs;
+      const grew = completeDay(state, dayStr(new Date()));
+      state.history.push({ ts: Date.now(), tier: ti, right, second, total, secs });
+      store.save(state);
+      renderStreak(grew ? `+1 day!${state.streak % 3 === 0 ? ' You earned a ❄ freeze.' : ''}` : '');
+      timer.textContent = clock(secs);
+
+      const diff = last ? pct - pctOf(last) : null, C = 2 * Math.PI * 52;
+      const tiles = [
+        [`${right}/${total}`, `first try · ${second} on 2nd`],
+        [clock(secs), newBest ? '🏆 new best time' : state.best[ti] != null ? `best ${clock(state.best[ti])}` : 'best needs 80%+'],
+        [`🔥 ${state.streak}`, grew ? 'day streak · +1 today' : 'day streak'],
+        [diff == null ? '—' : diff === 0 ? 'Same' : `${diff > 0 ? '▲' : '▼'} ${Math.abs(diff)}%`, diff == null ? 'first set in this tier' : 'vs your last set'],
+      ];
+      stage.innerHTML = `<div class="page done">
+        <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/>
+          <circle class="arc" cx="60" cy="60" r="52" style="stroke-dasharray:${C};stroke-dashoffset:${C}"/></svg>
+          <div class="pct"><span><b>0</b>%</span></div></div>
+        <h2 class="stagger">${pct === 100 ? 'Perfect set! 🎉' : pct >= 80 ? 'Great work!' : pct >= 50 ? 'Nice effort!' : 'Keep at it!'}</h2>
+        <div class="tiles">${tiles.map(([v, l], d) => `<div class="tile stagger" style="--d:${d + 1}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+        <h3 class="stagger" style="--d:5">Review</h3>
+        <ol class="review">${results.map((x, d) => `<li class="stagger" style="--d:${d + 6}"><span class="mark ${['bad', 'good', 'retry'][x.tries]}">${['✗', '✓', '↻'][x.tries]}</span>
+          <div>${esc(x.p.q)} = <strong>${esc(x.answer)}</strong>${
+            x.tries === 1 ? '' : `<div class="why">${x.tries === 2 ? `Right on the 2nd try · first picked ${esc(x.first)}` : `You picked ${esc(x.first)}, then ${esc(x.picked)}`} · Method: ${esc(x.p.m)}</div>`}</div></li>`).join('')}</ol>
+        <div class="actions"><button type="button" class="again">Practice again</button>
+          <button type="button" class="secondary hist-go">See history</button><button type="button" class="secondary done-go">Done</button></div>
+      </div>`;
+      play.scrollTop = 0;
+
+      const arc = stage.querySelector('.arc'), num = stage.querySelector('.pct b'), t0 = performance.now(), dur = reduced() ? 0 : 1200;
+      requestAnimationFrame(() => requestAnimationFrame(() => { arc.style.strokeDashoffset = C * (1 - right / total); }));
+      (function count(t) {
+        const k = dur ? Math.min(1, (t - t0) / dur) : 1;
+        num.textContent = Math.round(pct * (1 - (1 - k) ** 3)); // ease-out, in step with the ring
+        if (k < 1) requestAnimationFrame(count);
+      })(t0);
+      confetti();
+      stage.querySelector('.again').onclick = () => close(() => { show(ti); startSet(ti); });
+      stage.querySelector('.hist-go').onclick = () => close(() => { showHistory(); main.scrollIntoView(); });
+      stage.querySelector('.done-go').onclick = () => close();
+    }
+
+    ask(0);
+  }
+
+  // Two bursts of confetti from the bottom corners.
+  function confetti() {
+    if (reduced()) return;
+    const c = document.createElement('canvas'), ctx = c.getContext('2d'), W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1;
+    c.className = 'confetti';
+    c.width = W * dpr; c.height = H * dpr; ctx.scale(dpr, dpr);
+    document.body.append(c);
+    const css = getComputedStyle(document.documentElement);
+    const colors = ['--accent', '--good', '--bad'].map(v => css.getPropertyValue(v).trim()).concat('#f5b301', '#e86ad6', '#2bb3c0');
+    const parts = Array.from({ length: 160 }, (_, i) => {
+      const dir = i % 2 ? 1 : -1;
+      return { x: dir > 0 ? 0 : W, y: H, vx: dir * (3 + Math.random() * 9), vy: -(10 + Math.random() * 12), s: 5 + Math.random() * 6, a: Math.random() * 6, va: (Math.random() - .5) * .4, c: pick(colors) };
+    });
+    const t0 = performance.now();
+    (function frame(t) {
+      ctx.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        p.vy += .3; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+      }
+      if (t - t0 < 3500) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  }
+
+  // One measure per chart, sets in order left to right; tapping a point shows that set.
+  function chart(title, vals, max, label, sets) {
+    const W = 300, H = 120, L = 36, R = 10, T = 10, B = 22, n = vals.length;
+    const x = i => n === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (n - 1);
+    const y = v => T + (1 - v / max) * (H - T - B);
+    const xy = vals.map((v, i) => [x(i).toFixed(1), y(v).toFixed(1)]);
+    return `<div class="chart"><h4>${title}</h4><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} across ${n} set${n === 1 ? '' : 's'}">
+      ${[0, max].map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${label(v)}</text>`).join('')}
+      <text x="${x(0)}" y="${H - 6}" text-anchor="${n === 1 ? 'middle' : 'start'}">${shortDay(sets[0].ts)}</text>
+      ${n > 1 ? `<text x="${x(n - 1)}" y="${H - 6}" text-anchor="end">${shortDay(sets[n - 1].ts)}</text><polyline class="line" pathLength="1" points="${xy.join(' ')}"/>` : ''}
+      ${xy.map(([cx, cy], i) => `<circle class="dot" cx="${cx}" cy="${cy}" r="${n > 40 ? 0 : 4}"/><circle class="hit" data-i="${i}" cx="${cx}" cy="${cy}" r="12"/>`).join('')}
+    </svg></div>`;
+  }
+
+  function tierHistory(ti, open = false) {
+    const sets = state.history.filter(h => h.tier === ti), n = sets.length;
+    if (!n) return `<section class="hist" data-tier="${ti}"><h3>${TIERS[ti].name}</h3><p class="note">No sets yet.</p></section>`;
+    const pcts = sets.map(pctOf), avg = Math.round(pcts.reduce((a, b) => a + b) / n);
+    const tmax = Math.max(60, Math.ceil(Math.max(...sets.map(h => h.secs)) / 60) * 60);
+    return `<section class="hist" data-tier="${ti}"><h3>${TIERS[ti].name}</h3>
+      <p class="note">${n} set${n === 1 ? '' : 's'} · average ${avg}% first try · best time ${state.best[ti] != null ? clock(state.best[ti]) : '—'}</p>
+      <div class="charts">${chart('First-try accuracy', pcts, 100, v => v + '%', sets)}${chart('Time', sets.map(h => h.secs), tmax, clock, sets)}</div>
+      <p class="note tip" aria-live="polite">Tap a point to see that set.</p>
+      <details${open ? ' open' : ''}><summary>All sets (${n})</summary><ul class="log">${sets.map(h => `<li>
+        <span class="when">${when(h.ts)}</span><span>${scoreOf(h)}</span><span class="timer">${clock(h.secs)}</span>
+        <button type="button" class="del" data-ts="${h.ts}" aria-label="Delete set from ${when(h.ts)}">Delete</button></li>`).reverse().join('')}</ul></details></section>`;
+  }
+
+  function wireHistory(sec, ti) {
+    const sets = state.history.filter(h => h.tier === ti), tip = sec.querySelector('.tip');
+    sec.querySelectorAll('.hit').forEach(hit => hit.onclick = () => {
+      const i = +hit.dataset.i, h = sets[i];
+      sec.querySelectorAll('.dot.on').forEach(d => d.classList.remove('on'));
+      sec.querySelectorAll(`.hit[data-i="${i}"]`).forEach(x => x.previousElementSibling.classList.add('on'));
+      tip.textContent = `${when(h.ts)} · ${scoreOf(h)} · ${clock(h.secs)}`;
+    });
+    sec.querySelectorAll('.del').forEach(btn => btn.onclick = () => {
+      // Two taps to delete, so a stray tap can't erase a set.
+      if (!btn.classList.contains('armed')) {
+        btn.classList.add('armed');
+        btn.textContent = 'Tap again to delete';
+        setTimeout(() => { btn.classList.remove('armed'); btn.textContent = 'Delete'; }, 3000);
+        return;
+      }
+      btn.disabled = true;
+      deleteSet(state, +btn.dataset.ts);
+      store.save(state);
+      const li = btn.closest('li');
+      li.classList.add('gone');
+      li.addEventListener('animationend', () => {
+        sec.outerHTML = tierHistory(ti, true);
+        wireHistory(main.querySelector(`.hist[data-tier="${ti}"]`), ti);
+      }, { once: true });
+    });
+  }
+
+  function showHistory() {
+    nav.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-selected', i === TIERS.length));
+    main.innerHTML = `<div class="fade"><h2>History</h2><p class="lead">Every finished set, by tier. Deleting a set doesn't change your streak.</p>
+      ${TIERS.map((_, ti) => tierHistory(ti)).join('')}</div>`;
+    TIERS.forEach((_, ti) => wireHistory(main.querySelector(`.hist[data-tier="${ti}"]`), ti));
+  }
+
+  function show(ti) {
+    const tier = TIERS[ti];
+    nav.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-selected', i === ti));
+    const topics = [...new Set(tier.methods.map(m => m[0]))];
+    main.innerHTML = `<div class="fade"><h2>Practice</h2><p class="lead">${tier.gens.length} questions, one of each type, with new numbers every set. Miss one and you get a second try. The timer starts when you tap start, and finishing any set counts for today's streak.</p><div id="set"></div>
+    <details class="methods"><summary>Methods for this tier (${tier.methods.length})</summary>${topics.map(topic => `<h3>${topic}</h3><div class="cards">${
+      tier.methods.filter(m => m[0] === topic).map(([, name, rule, why, ex]) =>
+        `<div class="card"><h4>${esc(name)}</h4><p>${esc(rule)}</p><p class="why">Why: ${esc(why)}</p><div class="ex">${esc(ex)}</div></div>`).join('')
+    }</div>`).join('')}</details></div>`;
+    renderStart(ti, document.getElementById('set'));
+  }
+
+  [...TIERS.map((t, i) => [t.name, () => show(i)]), ['📈 History', showHistory]].forEach(([label, fn]) => {
+    const b = document.createElement('button');
+    b.setAttribute('role', 'tab');
+    b.textContent = label;
+    b.onclick = fn;
+    nav.append(b);
+  });
+  show(0);
+  if (location.search.includes('test')) selfTest();
+} else {
+  process.exitCode = selfTest() ? 1 : 0;
+}
+</script>
+</body>
+</html>
